@@ -1,13 +1,14 @@
-# Stagehand AI Scraper & Price Comparison Tool
+# Stagehand Multi-URL Scraper & Price Comparison Tool
 
-A powerful, AI-driven web scraper built on top of [Stagehand](https://github.com/browserbasehq/stagehand) and Playwright. It uses local LLMs (via Ollama) to intelligently extract structured data from websites and can perform multi-site price comparisons for products.
+A powerful, AI-driven web scraper built on top of [Stagehand](https://github.com/browserbasehq/stagehand). It uses local LLMs (via Ollama) to intelligently extract structured data from websites and can perform multi-site price comparisons for products.
 
 ## Features
 
-- **Local LLM Powered:** Uses Ollama (`qwen2.5:7b` recommended) for local, private, and free AI-driven DOM extraction.
-- **Price Comparison Mode:** Pass a product name to automatically search across Indian e-commerce sites (Croma, Reliance Digital, etc.) and extract price comparisons into a clean terminal table.
+- **Local LLM Powered:** Uses Ollama (e.g., `qwen2.5:7b`) for local, private, and free AI-driven DOM extraction.
+- **Price Comparison Mode:** Pass a product name to automatically search across Indian e-commerce sites (currently Croma and Reliance Digital) and extract price comparisons into a clean terminal table.
 - **Generic Scraping Mode:** Pass any valid URL to extract a comprehensive JSON payload containing page metadata, headings, content blocks, articles, and contact information.
 - **Structured JSON Output:** Strictly enforced Zod schemas ensure all extracted data is cleanly formatted and saved in the `results/` folder.
+- **Batch Scraping:** Run multiple URLs in a single batch to extract data sequentially.
 - **Anti-Hallucination:** System instructions are tightly configured to prevent the LLM from inventing or guessing information on empty pages.
 
 ## Prerequisites
@@ -33,6 +34,8 @@ A powerful, AI-driven web scraper built on top of [Stagehand](https://github.com
    ```
    Ensure your `.env` is configured correctly:
    ```env
+   SCRAPFLY_API_KEY=your_scrapfly_api_key_here
+   SCRAPFLY_PROXY_POOL=public_datacenter_pool
    OLLAMA_BASE_URL=http://localhost:11434/v1
    OLLAMA_MODEL=qwen2.5:7b
    HEADLESS=false
@@ -64,18 +67,39 @@ You can pass multiple URLs separated by a space to scrape them sequentially in a
 npx tsx src/index.ts https://example.com https://quotes.toscrape.com
 ```
 
+### 4. Default Scraping
+Running without arguments uses the default URLs configured inside `src/index.ts`:
+
+```bash
+npx tsx src/index.ts
+```
+
+## Architecture
+
+- **`src/index.ts`**: The main entry point, CLI argument parsing, batch runner, console UI (spinners and tables).
+- **`src/scraper.ts`**: Core logic for wiring `Stagehand` with local `Ollama` via a `CustomOpenAIClient`. It executes the page navigation and extraction logic.
+- **`src/schema.ts`**: Zod schemas (`ExtractedDataSchema`, `PriceComparisonSchema`) that enforce the structure of data extracted from the page.
+- **`src/searchEngine.ts`**: Defines the target sites (Croma, Reliance Digital) and URL generation logic for the product comparison mode.
+
 ## Outputs
 
 All successful and failed scrapes are logged and saved to the `results/` directory as structured JSON files named by a unique Batch ID. 
 
-Example extracted payload structure:
+Example extracted payload structure (`results/<batchId>.json`):
 ```json
 {
   "batchId": "6d479458",
+  "startedAt": "2026-06-29T12:00:00.000Z",
+  "completedAt": "2026-06-29T12:01:00.000Z",
+  "totalUrls": 1,
+  "successful": 1,
+  "failed": 0,
   "results": [
     {
-      "url": "https://example.com",
+      "url": "https://news.ycombinator.com",
+      "scrapedAt": "2026-06-29T12:00:30.000Z",
       "status": "success",
+      "durationMs": 15000,
       "data": { ... }
     }
   ]
@@ -86,3 +110,4 @@ Example extracted payload structure:
 
 - **No products extracted:** E-commerce sites are highly dynamic and aggressively block scrapers. The browser may have been intercepted by a CAPTCHA. Keep `HEADLESS=false` to debug visually.
 - **Zod Schema Errors:** If you use a smaller model (like a 2B parameter model), it may hallucinate the JSON format. Stick to `qwen2.5:7b` or `llama3:8b` for reliable structured extraction.
+- **Scrapfly:** While `SCRAPFLY_API_KEY` is required in `.env`, the tool currently initializes Stagehand locally (`env: "LOCAL"`). Ensure you provide a dummy string if you're not using Scrapfly features.
